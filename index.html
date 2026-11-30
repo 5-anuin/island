@@ -27,6 +27,21 @@
   --serif:'Cormorant Garamond','Noto Serif SC',serif;
   --sans:'Inter','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
 }
+/* 季节系统：把配色变量注册为可插值颜色，JS 修改变量时浏览器自动平滑过渡 */
+@property --bg-1{syntax:'<color>';inherits:true;initial-value:#040a18;}
+@property --bg-2{syntax:'<color>';inherits:true;initial-value:#0a1a33;}
+@property --bg-3{syntax:'<color>';inherits:true;initial-value:#123056;}
+@property --ink{syntax:'<color>';inherits:true;initial-value:#eef5fd;}
+@property --muted{syntax:'<color>';inherits:true;initial-value:#93a8c2;}
+@property --faint{syntax:'<color>';inherits:true;initial-value:#6b81a0;}
+@property --ice{syntax:'<color>';inherits:true;initial-value:#9fd8ec;}
+@property --warm{syntax:'<color>';inherits:true;initial-value:#ffd9a0;}
+@property --line{syntax:'<color>';inherits:true;initial-value:rgba(180,210,240,.16);}
+@property --glass{syntax:'<color>';inherits:true;initial-value:rgba(11,25,47,.55);}
+@property --glass-strong{syntax:'<color>';inherits:true;initial-value:rgba(9,20,40,.78);}
+html{transition:--bg-1 1.4s ease,--bg-2 1.4s ease,--bg-3 1.4s ease,--ink 1.4s ease,
+  --muted 1.4s ease,--faint 1.4s ease,--ice 1.4s ease,--warm 1.4s ease,
+  --line 1.4s ease,--glass 1.4s ease,--glass-strong 1.4s ease;}
 *{margin:0;padding:0;box-sizing:border-box;}
 html,body{width:100%;height:100%;overflow:hidden;background:var(--bg-1);}
 body{
@@ -42,7 +57,10 @@ body{
 button{font-family:inherit;color:inherit;background:none;border:none;cursor:pointer;}
 a{color:inherit;text-decoration:none;}
 img{display:block;}
-#scene-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+/* 双层天空：季节切换时两层渐变交叉淡入淡出（渐变本身无法 transition，故用叠层） */
+.sky-layer{position:fixed;inset:0;z-index:0;opacity:0;pointer-events:none;transition:opacity 1.4s ease;}
+.sky-layer.active{opacity:1;}
+#scene-canvas{position:fixed;inset:0;z-index:1;width:100%;height:100%;display:block;touch-action:none;}
 
 /* ============================================================
    顶部导航
@@ -388,6 +406,44 @@ img{display:block;}
 }
 .toast.show{opacity:1;transform:translate(-50%,0);}
 
+/* ============================================================
+   季节切换胶囊（按钮由 SEASONS_CONFIG.order 动态生成）
+   ============================================================ */
+.season-switch{
+  position:fixed;top:84px;right:5vw;z-index:31;
+  display:flex;gap:4px;padding:5px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--line);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  box-shadow:0 8px 30px rgba(2,10,26,.35);
+}
+.season-switch button{
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  padding:7px 15px;border-radius:999px;
+  font-size:12px;letter-spacing:.14em;color:var(--muted);
+  transition:color .35s, background .35s, box-shadow .35s;
+}
+.season-switch button .ico{font-size:13px;line-height:1;}
+.season-switch button:hover{color:var(--ink);}
+.season-switch button.active{
+  color:var(--ink);
+  background:color-mix(in srgb, var(--ice) 30%, transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ice) 48%, transparent);
+}
+
+/* ============================================================
+   夏季（晴空海岛）专属覆写：仅调整无法用变量承载的硬编码颜色
+   ============================================================ */
+body[data-season="summer"] .hero-title{text-shadow:0 6px 40px rgba(255,255,255,.55);}
+body[data-season="summer"] .modal-overlay{background:rgba(120,170,205,.35);}
+body[data-season="summer"] .modal-card{
+  background:linear-gradient(165deg,rgba(244,251,255,.92),rgba(224,240,250,.94));
+  box-shadow:0 30px 90px rgba(60,110,150,.35);
+}
+body[data-season="summer"] .modal-close{background:rgba(255,255,255,.62);}
+body[data-season="summer"] .landing-panel::before{
+  background:linear-gradient(90deg,rgba(238,248,255,.74),rgba(238,248,255,.3) 72%,transparent);
+}
+
 /* 探索模式下隐藏左上角品牌，避免与返回按钮重叠 */
 .brand{transition:opacity .5s ease;}
 body.is-explore .brand{opacity:0;pointer-events:none;}
@@ -435,6 +491,8 @@ body.is-explore .brand{opacity:0;pointer-events:none;}
   .about-meta .num{font-size:22px;}
   .hotspot-label{font-size:11px;padding:7px 12px 7px 8px;}
   .lb-nav{width:42px;height:42px;}
+  .season-switch{top:72px;right:4vw;padding:4px;}
+  .season-switch button{padding:6px 12px;font-size:11px;}
 }
 @media (max-width:420px){
   .brand-text .sub{letter-spacing:.22em;}
@@ -442,9 +500,16 @@ body.is-explore .brand{opacity:0;pointer-events:none;}
 }
 </style>
 </head>
-<body>
+<body data-season="winter">
+
+<!-- 双层天空：渐变无法 transition，用两个叠层交叉淡入淡出（背景值由 SEASONS_CONFIG 注入） -->
+<div class="sky-layer" id="sky-summer" aria-hidden="true"></div>
+<div class="sky-layer active" id="sky-winter" aria-hidden="true"></div>
 
 <canvas id="scene-canvas"></canvas>
+
+<!-- 季节切换胶囊：按钮完全由 SEASONS_CONFIG.order 动态生成 -->
+<div class="season-switch" id="season-switch" role="group" aria-label="季节切换"></div>
 
 <!-- ============ 顶部导航 ============ -->
 <header class="nav">
@@ -546,23 +611,23 @@ const CONFIG = {
   name: 'WYY',                         // 你的昵称
   logoLetter: 'W',                     // 左上角首字母 Logo
   subtitleEn: 'A LITTLE WORLD OF MINE',
-  welcomeLine: 'WELCOME TO MY WINTER ISLAND',
+  welcomeLine: 'WELCOME TO MY ISLAND',
   intro: [                             // 两行个人介绍
-    '在一座永不停雪的小岛上，收藏代码、照片与所有浪漫的瞬间。',
+    '热烈的现场，安静的山海，收藏所有值得奔赴的瞬间。',
     '欢迎登岛，愿这里的星光与海风，也能吹到你那里。'
   ],
   identityTag: '比现生更爱追星、比追星女更专注现生的追星女 / 风景爱好者',
-  sloganEn: 'KEEP WARM · KEEP WANDERING · KEEP SHINING',
+  sloganEn: 'KEEP HUNGRY · KEEP WANDERING · KEEP SHINING',
 
   /* —— 01 城堡 · 关于我 —— */
   about: {
     bio: [
-      '你好，我是 WYY。白天写前端与交互体验，晚上追演唱会、修风景照，周末则带着相机去追一场雪或一场极光。',
-      '我喜欢把工程的严谨与审美结合起来：这个小岛用 Three.js 程序化搭建，每一块雪、每一簇灯光都来自代码；而岛上收藏的，是我真实走过的风景。'
+      '你好，我是 WYY。平时喜欢带着相机去拍喜欢的风景，也热衷于奔赴一场又一场热烈的演唱会现场。',
+      '建这座小岛，只是想给自己留一个存放热爱的秘密基地——这里有盛夏的海风和冬夜的极光，装满了我走过的山海和追星路上的心动瞬间。'
     ],
-    skills: ['Three.js / WebGL', '前端工程', '交互设计', '风光摄影', 'UI 设计', '视频剪辑'],
+    skills: ['策略产品', '数据分析', '站姐出图', '内容创作', '视频剪辑'],
     stats: [
-      { num: '36', label: '到访城市' },
+      { num: '04.25', label: '生日' },
       { num: '12k', label: '快门次数' },
       { num: '∞', label: '浪漫存量' }
     ]
@@ -626,6 +691,225 @@ const CONFIG = {
 };
 
 /* ════════════════════════════════════════════════════════════
+   ①·5 SEASONS_CONFIG —— 双季动态切换系统的唯一数据源（☀️ 夏 / ❄️ 冬，预留 🌸 春 / 🍂 秋）
+   架构约定：
+   · 胶囊按钮、3D 灯光 / 天空 / 材质 / 粒子、网页 UI 变量全部“动态读取本配置”驱动，核心逻辑零季节 if/else
+   · 扩展四季：把下方 spring / autumn 注释模板取消注释、enabled 改为 true，并把 id 加进 order 即可，
+     无需改动任何 3D 与渲染逻辑
+   ════════════════════════════════════════════════════════════ */
+const SEASONS_CONFIG = {
+  // 胶囊按钮的渲染顺序；只有 enabled !== false 的季节会生成按钮
+  order: ['summer', 'winter'],
+
+  // 自动检测（通用实现）：遍历各季节的 months 数组匹配设备本地月份（北半球习惯），不写死任何季节
+  autoDetect(month = new Date().getMonth() + 1) {
+    const hit = this.order.find(id => {
+      const s = this.seasons[id];
+      return s && s.enabled !== false && Array.isArray(s.months) && s.months.includes(month);
+    });
+    return hit || this.order[0];
+  },
+
+  seasons: {
+    /* —————— ☀️ 夏季：晴空海岛 —————— */
+    summer: {
+      label: '夏',
+      icon: '☀️',
+      enabled: true,
+      months: [4, 5, 6, 7, 8, 9],            // 4~9 月默认进入夏季
+      glbUrl: '',                            // 夏季专属 .glb 模型路径（留空则沿用程序化模型）
+
+      /* 网页 UI：CSS 变量（已用 @property 注册为可插值颜色，切换时浏览器自动 1.4s 过渡）+ 天空叠层渐变 */
+      ui: {
+        cssVars: {
+          '--bg-1': '#d7efff',
+          '--bg-2': '#a9d8f7',
+          '--bg-3': '#7cc4f2',
+          '--ink': '#10324d',
+          '--muted': '#3d5d78',
+          '--faint': '#5f7f99',
+          '--ice': '#1f87b8',
+          '--warm': '#e8963f',
+          '--line': 'rgba(20,70,110,.18)',
+          '--glass': 'rgba(255,255,255,.55)',
+          '--glass-strong': 'rgba(255,255,255,.80)'
+        },
+        skyCss: `
+          radial-gradient(900px 620px at 82% -10%, rgba(255,246,210,.95), rgba(255,246,210,0) 62%),
+          radial-gradient(1200px 820px at 10% 6%, rgba(196,234,255,.60), transparent 62%),
+          linear-gradient(168deg, #7cc4f2 0%, #b6e2ff 44%, #eaf8ff 100%)`
+      },
+
+      /* 雾色与浓度 */
+      fog: { color: 0xbfe3f7, density: 0.0072 },
+
+      /* 灯光：半球天光 / 主平行光（太阳）/ 环境光 / 色调映射曝光 */
+      lights: {
+        hemi:    { sky: 0xbfe8ff, ground: 0x9aaf7a, intensity: 1.05 },
+        sun:     { color: 0xfff2d8, intensity: 1.7 },
+        ambient: { color: 0xbfe0ff, intensity: 0.5 },
+        exposure: 1.15
+      },
+
+      /* 材质目标值：键名与 MAT 材质库一一对应，未列出的属性自动保持当前值 */
+      materials: {
+        rock:      { color: 0x8a8375 },
+        rockDark:  { color: 0x6b6557 },
+        snow:      { color: 0x7cc26b },                 // 积雪顶盖 → 夏日草地
+        snowBlue:  { color: 0xa6e092 },
+        sand:      { color: 0xf0d59a },                 // 金黄沙滩
+        marble:    { color: 0xf4ecdd },
+        stone:     { color: 0xd9d0bf },
+        mountain:  { color: 0x5e9470 },                 // 绿岩山峰
+        pine:      { color: 0x3d9452 },                 // 翠绿植被
+        hedge:     { color: 0x4dab60 },
+        wood:      { color: 0x8a6643 },
+        roof:      { color: 0xc08a5e },                 // 陶土暖屋顶
+        ice:       { color: 0x9fe4f2, emissive: 0x17607e, emissiveIntensity: 0.12, opacity: 0.7 },  // 冰雕 → 清透水面
+        waterDeep: { color: 0x2f9ec9, opacity: 0.8 },   // 清澈发亮的深蓝海水
+        waterShal: { color: 0x7fe0d8, opacity: 0.5 },   // 青绿色浅海
+        foam:      { color: 0xffffff, opacity: 0.5 },
+        warmWin:   { color: 0xd8efff },                 // 白天窗户呈天光反射色，不再暖黄
+        star:      { color: 0xffe6a8, emissive: 0xffcf87, emissiveIntensity: 0.25 }
+      },
+
+      /* 粒子：type 为语义标注（snow 雪花 / glow 微光），数值为材质目标不透明度，0 即隐藏 */
+      particles: { type: 'glow', label: '微光', snow: 0, glow: 0.85 },
+
+      /* 夜空环境透明度系数：1 = 全显，0 = 完全隐藏（夏季隐藏繁星与极光） */
+      env: { stars: 0, aurora: 0 },
+
+      /* 暖光路灯 / 星柱 / 窗户光晕的强度系数：夏季关闭大部分夜间暖黄灯光 */
+      warmLights: 0.12
+    },
+
+    /* —————— ❄️ 冬季：极光冰雪（所有取值 = 原场景硬编码值，保证冬景零变化） —————— */
+    winter: {
+      label: '冬',
+      icon: '❄️',
+      enabled: true,
+      months: [10, 11, 12, 1, 2, 3],          // 10~3 月默认进入冬季
+      glbUrl: '',
+
+      ui: {
+        cssVars: {
+          '--bg-1': '#040a18',
+          '--bg-2': '#0a1a33',
+          '--bg-3': '#123056',
+          '--ink': '#eef5fd',
+          '--muted': '#93a8c2',
+          '--faint': '#6b81a0',
+          '--ice': '#9fd8ec',
+          '--warm': '#ffd9a0',
+          '--line': 'rgba(180,210,240,.16)',
+          '--glass': 'rgba(11,25,47,.55)',
+          '--glass-strong': 'rgba(9,20,40,.78)'
+        },
+        skyCss: `
+          radial-gradient(1100px 700px at 88% -10%, rgba(88,214,196,.14), transparent 60%),
+          radial-gradient(900px 600px at 110% 8%, rgba(120,160,255,.10), transparent 55%),
+          linear-gradient(160deg, #123056 0%, #0a1a33 42%, #040a18 100%)`
+      },
+
+      fog: { color: 0x071226, density: 0.0105 },
+
+      lights: {
+        hemi:    { sky: 0xbcd8ff, ground: 0x22304c, intensity: 0.72 },
+        sun:     { color: 0xdfeaff, intensity: 1.35 },
+        ambient: { color: 0x33507c, intensity: 0.35 },
+        exposure: 1.08
+      },
+
+      materials: {
+        rock:      { color: 0x39455c },
+        rockDark:  { color: 0x2a3346 },
+        snow:      { color: 0xf2f7fd },
+        snowBlue:  { color: 0xdcebf5 },
+        sand:      { color: 0xe9dcc0 },
+        marble:    { color: 0xe6ecf3 },
+        stone:     { color: 0xc3d0de },
+        mountain:  { color: 0x6e7f96 },
+        pine:      { color: 0x2e4b41 },
+        hedge:     { color: 0x35544a },
+        wood:      { color: 0x7c5d40 },
+        roof:      { color: 0x9db4cc },
+        ice:       { color: 0xbfe9f8, emissive: 0x2f6f8e, emissiveIntensity: 0.35, opacity: 0.78 },
+        waterDeep: { color: 0x1d4e77, opacity: 0.82 },
+        waterShal: { color: 0x5fb6c2, opacity: 0.42 },
+        foam:      { color: 0xffffff, opacity: 0.55 },
+        warmWin:   { color: 0xffd9a0 },
+        star:      { color: 0xfff2d4, emissive: 0xffd9a0, emissiveIntensity: 2.2 }
+      },
+
+      particles: { type: 'snow', label: '飘雪', snow: 0.9, glow: 0 },
+      env: { stars: 1, aurora: 1 },
+      warmLights: 1
+    },
+
+    /* ══════════ 四季扩展模板（默认注释停用；启用步骤：整段取消注释 → enabled 改 true → 把 id 加入顶部 order） ══════════
+    spring: {
+      label: '春', icon: '🌸', enabled: false,
+      months: [3, 4, 5], glbUrl: '',
+      ui: {
+        cssVars: {
+          '--bg-1': '#fef2f8', '--bg-2': '#fde4ef', '--bg-3': '#f8d0e2',
+          '--ink': '#5a2a44', '--muted': '#8a5a72', '--faint': '#a87e94',
+          '--ice': '#d2689a', '--warm': '#f0a64b', '--line': 'rgba(150,60,100,.18)',
+          '--glass': 'rgba(255,255,255,.55)', '--glass-strong': 'rgba(255,255,255,.80)'
+        },
+        skyCss: 'linear-gradient(168deg, #fbd3e6 0%, #fde9f2 50%, #fff8fb 100%)'
+      },
+      fog: { color: 0xf6dce9, density: 0.008 },
+      lights: {
+        hemi:    { sky: 0xffe6f2, ground: 0xa8c690, intensity: 0.95 },
+        sun:     { color: 0xfff0e0, intensity: 1.45 },
+        ambient: { color: 0xffeaf4, intensity: 0.45 },
+        exposure: 1.1
+      },
+      materials: {
+        snow: { color: 0x9ed88a }, pine: { color: 0x4fa664 }, hedge: { color: 0x62bd72 },
+        sand: { color: 0xeedda6 }, mountain: { color: 0x7aa584 },
+        waterDeep: { color: 0x3fa0c4 }, waterShal: { color: 0x8fe2da },
+        warmWin: { color: 0xffe8f4 }, star: { emissiveIntensity: 0.6 }
+      },
+      particles: { type: 'petal', label: '花瓣', snow: 0, glow: 0.7 },
+      env: { stars: 0, aurora: 0 },
+      warmLights: 0.35
+    },
+    autumn: {
+      label: '秋', icon: '🍂', enabled: false,
+      months: [9, 10, 11], glbUrl: '',
+      ui: {
+        cssVars: {
+          '--bg-1': '#fdf3e3', '--bg-2': '#f6dcc0', '--bg-3': '#eec39a',
+          '--ink': '#5c3418', '--muted': '#8a5c34', '--faint': '#a87e56',
+          '--ice': '#c47a2e', '--warm': '#d9622c', '--line': 'rgba(140,80,30,.20)',
+          '--glass': 'rgba(255,250,242,.58)', '--glass-strong': 'rgba(255,250,242,.82)'
+        },
+        skyCss: 'linear-gradient(168deg, #eeb276 0%, #f8d9b2 48%, #fef4e2 100%)'
+      },
+      fog: { color: 0xf2ddc2, density: 0.0085 },
+      lights: {
+        hemi:    { sky: 0xffe8cc, ground: 0x8a6a48, intensity: 0.95 },
+        sun:     { color: 0xffddb0, intensity: 1.55 },
+        ambient: { color: 0xffe6cc, intensity: 0.42 },
+        exposure: 1.12
+      },
+      materials: {
+        snow: { color: 0xd8a14b }, pine: { color: 0x9c7a34 }, hedge: { color: 0xc48a3e },
+        sand: { color: 0xe8c488 }, mountain: { color: 0x9a7a56 },
+        waterDeep: { color: 0x2f7f9e }, waterShal: { color: 0x74cfc8 },
+        warmWin: { color: 0xffe2b8 }, star: { emissiveIntensity: 0.8 }
+      },
+      particles: { type: 'leaf', label: '落叶', snow: 0, glow: 0.7 },
+      env: { stars: 0.15, aurora: 0 },
+      warmLights: 0.45
+    }
+    ══════════ 模板结束 ══════════ */
+  }
+};
+
+/* ════════════════════════════════════════════════════════════
    ② 渲染器 / 场景 / 相机 / 控制器
    ════════════════════════════════════════════════════════════ */
 const canvas = document.getElementById('scene-canvas');
@@ -672,9 +956,10 @@ const FOCUS_VIEW = {
 camera.position.copy(VIEW_LANDING.pos);
 controls.target.copy(VIEW_LANDING.tg);
 
-/* —— 灯光 —— */
-scene.add(new THREE.HemisphereLight(0xbcd8ff, 0x22304c, 0.72));
-const moonLight = new THREE.DirectionalLight(0xdfeaff, 1.35);
+/* —— 灯光（全部具名，交由季节引擎按 SEASONS_CONFIG.lights 插值） —— */
+const hemiLight = new THREE.HemisphereLight(0xbcd8ff, 0x22304c, 0.72);
+scene.add(hemiLight);
+const moonLight = new THREE.DirectionalLight(0xdfeaff, 1.35);   // 冬季为冷月，夏季 lerp 为暖阳
 moonLight.position.set(14, 20, 9);
 moonLight.castShadow = true;
 moonLight.shadow.mapSize.set(2048, 2048);
@@ -685,7 +970,8 @@ moonLight.shadow.camera.bottom = -20;
 moonLight.shadow.camera.far = 60;
 moonLight.shadow.bias = -0.0006;
 scene.add(moonLight);
-scene.add(new THREE.AmbientLight(0x33507c, 0.35));
+const ambientLight = new THREE.AmbientLight(0x33507c, 0.35);
+scene.add(ambientLight);
 
 /* ════════════════════════════════════════════════════════════
    ③ 程序化纹理（光晕 / 雪花 / 极光，均为 Canvas 生成，无外部依赖）
@@ -785,7 +1071,8 @@ const MAT = {
 const envGroup = new THREE.Group();
 scene.add(envGroup);
 
-/* —— 繁星（Points） —— */
+/* —— 繁星（Points，导出 starPoints 供季节引擎按 env.stars 调透明度） —— */
+let starPoints;
 {
   const N = 900, pos = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) {
@@ -798,11 +1085,11 @@ scene.add(envGroup);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const stars = new THREE.Points(g, new THREE.PointsMaterial({
+  starPoints = new THREE.Points(g, new THREE.PointsMaterial({
     map: glowTex, color: 0xdceaff, size: 0.55, sizeAttenuation: true,
     transparent: true, opacity: 0.9, depthWrite: false
   }));
-  envGroup.add(stars);
+  envGroup.add(starPoints);
 }
 
 /* —— 极光光带（环绕布置，360° 旋转都能看到） —— */
@@ -844,6 +1131,28 @@ let snowPoints;
   envGroup.add(snowPoints);
 }
 
+/* —— 夏季空中柔和微光粒子（金色浮尘，缓慢上升漂移；初始 opacity 0，由季节引擎点亮） —— */
+const GLOW_COUNT = 260;
+const glowVel = new Float32Array(GLOW_COUNT);
+let glowPoints;
+{
+  const pos = new Float32Array(GLOW_COUNT * 3);
+  for (let i = 0; i < GLOW_COUNT; i++) {
+    pos[i * 3]     = THREE.MathUtils.randFloatSpread(42);
+    pos[i * 3 + 1] = THREE.MathUtils.randFloat(-1, 23);
+    pos[i * 3 + 2] = THREE.MathUtils.randFloatSpread(42);
+    glowVel[i] = THREE.MathUtils.randFloat(0.18, 0.45);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  glowPoints = new THREE.Points(g, new THREE.PointsMaterial({
+    map: glowTex, color: 0xfff1c0, size: 0.34,
+    transparent: true, opacity: 0, depthWrite: false,
+    blending: THREE.AdditiveBlending
+  }));
+  envGroup.add(glowPoints);
+}
+
 /* —— 海水：深蓝大平面 + 浅青绿内圈 + 白色浪花环 —— */
 {
   const deep = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), MAT.waterDeep);
@@ -872,6 +1181,10 @@ let snowPoints;
 const island = new THREE.Group();
 scene.add(island);
 const GY = 0.4;   // 岛面基准高度
+
+/* 暖光注册表：收集所有夜间暖黄光晕精灵与点光源，季节引擎按 warmLights 系数统一调亮/调暗 */
+const warmGlows = [];        // { material: SpriteMaterial, base: 初始 opacity }
+const warmPointLights = [];  // { light: PointLight, base: 初始 intensity }
 
 function box(w, h, d, mat, x, y, z, parent = island, shadow = true) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -1006,6 +1319,7 @@ for (let i = 0; i < 5; i++) box(0.9, 0.08, 0.7, MAT.stone, 1.6 + i * 0.78, GY + 
   const crystalGlow = glowSprite(0x9fd8ec, 2.6, 0.8);
   crystalGlow.position.set(fx, GY + 1.35, fz);
   island.add(crystalGlow);
+  warmGlows.push({ material: crystalGlow.material, base: 0.8 });
   // 四支小冰喷
   for (let i = 0; i < 4; i++) {
     const a = i * Math.PI / 2 + Math.PI / 4;
@@ -1016,6 +1330,7 @@ for (let i = 0; i < 5; i++) box(0.9, 0.08, 0.7, MAT.stone, 1.6 + i * 0.78, GY + 
   const pl = new THREE.PointLight(0x9fd8ec, 12, 9, 2);
   pl.position.set(fx, GY + 1.6, fz);
   island.add(pl);
+  warmPointLights.push({ light: pl, base: 12 });
 }
 
 /* —— 6.7 左上方八角形水池庭院 —— */
@@ -1086,6 +1401,7 @@ const PLATFORM_TOP = GY + 0.85;
   gStar.position.set(gx, PLATFORM_TOP + 3.45, gz); island.add(gStar);
   const gGlow = glowSprite(0xffe6b0, 1.6, 0.9);
   gGlow.position.copy(gStar.position); island.add(gGlow);
+  warmGlows.push({ material: gGlow.material, base: 0.9 });
 
   /* 四根发光星星石柱（夹石阶排列） */
   [[2.35, -3.25], [6.25, -3.25], [2.35, -5.05], [6.25, -5.05]].forEach(([x, z]) => {
@@ -1095,10 +1411,12 @@ const PLATFORM_TOP = GY + 0.85;
     star.position.set(x, PLATFORM_TOP + 3.05, z); island.add(star);
     const sp = glowSprite(0xffe6b0, 1.8, 0.85);
     sp.position.copy(star.position); island.add(sp);
+    warmGlows.push({ material: sp.material, base: 0.85 });
   });
   const warm = new THREE.PointLight(0xffd9a0, 18, 14, 2);
   warm.position.set(4.3, PLATFORM_TOP + 2.6, -4.6);
   island.add(warm);
+  warmPointLights.push({ light: warm, base: 18 });
 }
 
 /* —— 6.9 雪地路灯（暖光冷暖点缀） —— */
@@ -1110,6 +1428,7 @@ function makeLamp(x, z) {
   head.position.y = 1.58; g.add(head);
   const sp = glowSprite(0xffd9a0, 1.1, 0.85);
   sp.position.y = 1.58; g.add(sp);
+  warmGlows.push({ material: sp.material, base: 0.85 });
   g.position.set(x, GY, z);
   island.add(g);
 }
@@ -1146,8 +1465,10 @@ makeCottage(2.0, -4.6, -0.4, 0x5f7a86);
   lantern.position.set(6.8, 0.55, 12.75); island.add(lantern);
   const lg = glowSprite(0xffd9a0, 1.5, 0.9);
   lg.position.copy(lantern.position); island.add(lg);
+  warmGlows.push({ material: lg.material, base: 0.9 });
   const pl = new THREE.PointLight(0xffd9a0, 10, 8, 2);
   pl.position.copy(lantern.position); island.add(pl);
+  warmPointLights.push({ light: pl, base: 10 });
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -1488,12 +1809,13 @@ document.querySelectorAll('[data-landmark]').forEach(b =>
 document.getElementById('cta-explore').addEventListener('click', enterExplore);
 document.getElementById('back-btn').addEventListener('click', exitExplore);
 
-// 右下功能开关
+// 右下功能开关（粒子开关已泛化：控制“当前季节”的粒子，雪花 / 微光文案随 SEASONS_CONFIG.particles.label 切换）
 const toolSnow = document.getElementById('tool-snow');
 const toolRotate = document.getElementById('tool-rotate');
+let particleUserOn = true;
 toolSnow.addEventListener('click', () => {
-  snowPoints.visible = !snowPoints.visible;
-  toolSnow.classList.toggle('off', !snowPoints.visible);
+  particleUserOn = !particleUserOn;
+  toolSnow.classList.toggle('off', !particleUserOn);
 });
 toolRotate.addEventListener('click', () => {
   controls.autoRotate = !controls.autoRotate;
@@ -1538,10 +1860,175 @@ function replaceWithGLB(url) {
     err => console.error('[WinterIsland] GLB 加载失败，请检查路径：', err)
   );
 }
-if (CONFIG.MODEL_GLB_URL) replaceWithGLB(CONFIG.MODEL_GLB_URL);
 
 /* ════════════════════════════════════════════════════════════
-   ⑭ 动画循环
+   ⑭ 双季动态切换系统（完全由 SEASONS_CONFIG 数据驱动，核心逻辑零季节 if/else）
+   ════════════════════════════════════════════════════════════ */
+/* —— 14.1 预处理：把配置中的十六进制色值统一转成 THREE.Color 并缓存，避免每帧 new Color 产生 GC —— */
+Object.values(SEASONS_CONFIG.seasons).forEach(season => {
+  season.fog.color = new THREE.Color(season.fog.color);
+  season.lights.hemi.sky = new THREE.Color(season.lights.hemi.sky);
+  season.lights.hemi.ground = new THREE.Color(season.lights.hemi.ground);
+  season.lights.sun.color = new THREE.Color(season.lights.sun.color);
+  season.lights.ambient.color = new THREE.Color(season.lights.ambient.color);
+  Object.values(season.materials).forEach(m => {
+    if (m.color !== undefined) m.color = new THREE.Color(m.color);
+    if (m.emissive !== undefined) m.emissive = new THREE.Color(m.emissive);
+  });
+});
+
+/* —— 14.2 运行时插值骨架 rig：初值取冬季配置（与场景硬编码初值完全一致，保证冬景零跳变） —— */
+const winterCfg = SEASONS_CONFIG.seasons.winter;
+const rig = {
+  hemi:    { sky: winterCfg.lights.hemi.sky.clone(), ground: winterCfg.lights.hemi.ground.clone(), intensity: winterCfg.lights.hemi.intensity },
+  sun:     { color: winterCfg.lights.sun.color.clone(), intensity: winterCfg.lights.sun.intensity },
+  ambient: { color: winterCfg.lights.ambient.color.clone(), intensity: winterCfg.lights.ambient.intensity },
+  exposure: winterCfg.lights.exposure,
+  fog:     { color: winterCfg.fog.color.clone(), density: winterCfg.fog.density },
+  env:     { stars: winterCfg.env.stars, aurora: winterCfg.env.aurora },
+  warm:    winterCfg.warmLights,
+  particles: { snow: winterCfg.particles.snow, glow: winterCfg.particles.glow },
+  materials: {}
+};
+Object.entries(MAT).forEach(([key, mat]) => {
+  rig.materials[key] = {
+    color: mat.color ? mat.color.clone() : null,
+    emissive: mat.emissive ? mat.emissive.clone() : null,
+    emissiveIntensity: mat.emissiveIntensity ?? 0,
+    opacity: mat.opacity ?? 1
+  };
+});
+
+/* —— 14.3 胶囊按钮：严格按 SEASONS_CONFIG.order 动态生成，未来加季节无需改这里 —— */
+const seasonSwitchEl = document.getElementById('season-switch');
+SEASONS_CONFIG.order
+  .filter(id => SEASONS_CONFIG.seasons[id] && SEASONS_CONFIG.seasons[id].enabled !== false)
+  .forEach(id => {
+    const cfg = SEASONS_CONFIG.seasons[id];
+    const btn = document.createElement('button');
+    btn.dataset.season = id;
+    btn.setAttribute('aria-pressed', 'false');
+    btn.innerHTML = `<span class="ico">${cfg.icon}</span>${cfg.label}`;
+    btn.addEventListener('click', () => applySeason(id));
+    seasonSwitchEl.appendChild(btn);
+  });
+
+/* —— 14.4 天空叠层：把各季 skyCss 一次性注入对应 div，切换时只交叉淡入淡出 —— */
+Object.entries(SEASONS_CONFIG.seasons).forEach(([id, cfg]) => {
+  if (cfg.enabled === false) return;
+  const el = document.getElementById('sky-' + id);
+  if (el) el.style.background = cfg.ui.skyCss;
+});
+
+let currentSeasonId = null;
+let loadedGlbUrl = '';
+
+/* —— 14.5 applySeason：只负责“切换目标状态”，所有视觉过渡交给 14.6 的每帧插值 —— */
+function applySeason(id) {
+  const cfg = SEASONS_CONFIG.seasons[id];
+  if (!cfg || cfg.enabled === false) return;
+  currentSeasonId = id;
+
+  // 网页 UI：data-season 触发夏季专属覆写；CSS 变量经 @property 注册，浏览器自动 1.4s 过渡
+  document.body.dataset.season = id;
+  Object.entries(cfg.ui.cssVars).forEach(([name, value]) =>
+    document.documentElement.style.setProperty(name, value));
+
+  // 双层天空交叉淡入淡出
+  document.querySelectorAll('.sky-layer').forEach(el =>
+    el.classList.toggle('active', el.id === 'sky-' + id));
+
+  // 胶囊高亮（无障碍 aria-pressed 同步）
+  seasonSwitchEl.querySelectorAll('button').forEach(btn => {
+    const on = btn.dataset.season === id;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+
+  // 粒子开关文案跟随当前季节（飘雪 / 微光）
+  toolSnow.lastChild.textContent = cfg.particles.label;
+
+  // 季节专属 .glb：留空时回退全局 CONFIG.MODEL_GLB_URL；相同地址不重复加载
+  const url = cfg.glbUrl || CONFIG.MODEL_GLB_URL;
+  if (url && url !== loadedGlbUrl) {
+    loadedGlbUrl = url;
+    replaceWithGLB(url);
+  }
+}
+
+/* —— 14.6 每帧插值引擎：通用遍历当前季节配置，向目标值指数 lerp（帧率无关） —— */
+const SEASON_LERP_RATE = 2.4;   // 约 1.4s 视觉收敛，与 CSS 1.4s 过渡对齐
+const lerpScalar = (cur, target, k) => cur + (target - cur) * k;
+
+function updateSeasonRig(dt) {
+  const cfg = SEASONS_CONFIG.seasons[currentSeasonId];
+  if (!cfg) return;
+  const k = 1 - Math.exp(-dt * SEASON_LERP_RATE);
+
+  // 材质：颜色 / 自发光 / 自发光强度 / 透明度，配置里没列的属性自动保持
+  Object.entries(cfg.materials).forEach(([key, t]) => {
+    const r = rig.materials[key], m = MAT[key];
+    if (!r || !m) return;
+    if (t.color !== undefined) r.color.lerp(t.color, k);
+    if (t.emissive !== undefined && r.emissive) r.emissive.lerp(t.emissive, k);
+    if (t.emissiveIntensity !== undefined) r.emissiveIntensity = lerpScalar(r.emissiveIntensity, t.emissiveIntensity, k);
+    if (t.opacity !== undefined) r.opacity = lerpScalar(r.opacity, t.opacity, k);
+    m.color.copy(r.color);
+    if (r.emissive) m.emissive.copy(r.emissive);
+    if ('emissiveIntensity' in m) m.emissiveIntensity = r.emissiveIntensity;
+    if (m.transparent) m.opacity = r.opacity;
+  });
+
+  // 三盏灯光 + 曝光
+  rig.hemi.sky.lerp(cfg.lights.hemi.sky, k);
+  rig.hemi.ground.lerp(cfg.lights.hemi.ground, k);
+  rig.hemi.intensity = lerpScalar(rig.hemi.intensity, cfg.lights.hemi.intensity, k);
+  hemiLight.color.copy(rig.hemi.sky);
+  hemiLight.groundColor.copy(rig.hemi.ground);
+  hemiLight.intensity = rig.hemi.intensity;
+
+  rig.sun.color.lerp(cfg.lights.sun.color, k);
+  rig.sun.intensity = lerpScalar(rig.sun.intensity, cfg.lights.sun.intensity, k);
+  moonLight.color.copy(rig.sun.color);
+  moonLight.intensity = rig.sun.intensity;
+
+  rig.ambient.color.lerp(cfg.lights.ambient.color, k);
+  rig.ambient.intensity = lerpScalar(rig.ambient.intensity, cfg.lights.ambient.intensity, k);
+  ambientLight.color.copy(rig.ambient.color);
+  ambientLight.intensity = rig.ambient.intensity;
+
+  rig.exposure = lerpScalar(rig.exposure, cfg.lights.exposure, k);
+  renderer.toneMappingExposure = rig.exposure;
+
+  // 雾色与浓度
+  rig.fog.color.lerp(cfg.fog.color, k);
+  rig.fog.density = lerpScalar(rig.fog.density, cfg.fog.density, k);
+  scene.fog.color.copy(rig.fog.color);
+  scene.fog.density = rig.fog.density;
+
+  // 星空 / 极光透明度系数
+  rig.env.stars = lerpScalar(rig.env.stars, cfg.env.stars, k);
+  rig.env.aurora = lerpScalar(rig.env.aurora, cfg.env.aurora, k);
+  starPoints.material.opacity = 0.9 * rig.env.stars;
+
+  // 夜间暖光：光晕精灵与点光源统一按系数缩放
+  rig.warm = lerpScalar(rig.warm, cfg.warmLights, k);
+  warmGlows.forEach(({ material, base }) => { material.opacity = base * rig.warm; });
+  warmPointLights.forEach(({ light, base }) => { light.intensity = base * rig.warm; });
+
+  // 季节粒子（再叠加用户手动开关；雪花与微光互不干扰，可交叉淡入淡出）
+  const userFactor = particleUserOn ? 1 : 0;
+  rig.particles.snow = lerpScalar(rig.particles.snow, cfg.particles.snow, k);
+  rig.particles.glow = lerpScalar(rig.particles.glow, cfg.particles.glow, k);
+  snowPoints.material.opacity = rig.particles.snow * userFactor;
+  glowPoints.material.opacity = rig.particles.glow * userFactor;
+}
+
+/* —— 14.7 初始化：读取设备本地月份自动匹配季节（访客随后可随时手动覆盖） —— */
+applySeason(SEASONS_CONFIG.autoDetect());
+
+/* ════════════════════════════════════════════════════════════
+   ⑮ 动画循环
    ════════════════════════════════════════════════════════════ */
 const clock = new THREE.Clock();
 const tmpV = new THREE.Vector3();
@@ -1550,6 +2037,9 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
+
+  /* 季节系统：每帧把灯光 / 材质 / 雾 / 粒子 / 暖光向当前 SEASONS_CONFIG 目标插值 */
+  updateSeasonRig(dt);
 
   /* 相机过渡插值 */
   if (transition) {
@@ -1569,8 +2059,8 @@ function animate() {
   /* 浮岛轻微上下浮动 */
   island.position.y = Math.sin(t * 0.55) * 0.18;
 
-  /* 飘雪下落 + 横向漂移，落底回到顶部 */
-  if (snowPoints.visible) {
+  /* 飘雪下落 + 横向漂移，落底回到顶部（透明度趋零后暂停运算） */
+  if (snowPoints.material.opacity > 0.02) {
     const arr = snowPoints.geometry.attributes.position.array;
     for (let i = 0; i < SNOW_COUNT; i++) {
       arr[i * 3 + 1] -= snowVel[i] * dt;
@@ -1584,9 +2074,24 @@ function animate() {
     snowPoints.geometry.attributes.position.needsUpdate = true;
   }
 
-  /* 极光呼吸 + 缓慢横移 */
+  /* 夏季微光粒子：缓慢上升 + 轻柔摇摆，升到顶部回到底部 */
+  if (glowPoints.material.opacity > 0.02) {
+    const arr = glowPoints.geometry.attributes.position.array;
+    for (let i = 0; i < GLOW_COUNT; i++) {
+      arr[i * 3 + 1] += glowVel[i] * dt;
+      arr[i * 3] += Math.sin(t * 0.5 + i * 1.3) * 0.12 * dt;
+      if (arr[i * 3 + 1] > 23.5) {
+        arr[i * 3 + 1] = -1;
+        arr[i * 3] = THREE.MathUtils.randFloatSpread(42);
+        arr[i * 3 + 2] = THREE.MathUtils.randFloatSpread(42);
+      }
+    }
+    glowPoints.geometry.attributes.position.needsUpdate = true;
+  }
+
+  /* 极光呼吸 + 缓慢横移（整体再乘季节 env.aurora 系数，夏季自动隐没） */
   auroraMeshes.forEach((m, i) => {
-    m.material.opacity = 0.24 + Math.sin(t * 0.35 + i * 1.4) * 0.1;
+    m.material.opacity = (0.24 + Math.sin(t * 0.35 + i * 1.4) * 0.1) * rig.env.aurora;
     m.position.x += Math.sin(t * 0.1 + i) * 0.004;
   });
 
