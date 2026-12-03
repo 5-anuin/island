@@ -307,7 +307,7 @@ img{display:block;}
 .about-meta .lbl{font-size:11px;letter-spacing:.2em;color:var(--faint);margin-top:6px;}
 
 /* Projects */
-.project-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;}
+.project-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;}
 .project-card{
   border:1px solid var(--line);border-radius:16px;overflow:hidden;
   background:rgba(159,216,236,.05);
@@ -606,6 +606,82 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const t2i = (prompt, size = 'landscape_4_3') =>
   `https://copilot-cn.bytedance.net/api/ide/v1/text_to_image?prompt=${encodeURIComponent(prompt)}&image_size=${size}`;
 
+// 内嵌 SVG 封面：单文件自带、离线可渲染，避免远程文生图加载失败出现空白
+const svgCover = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+
+/* —— 封面 1：韩语学习小站（冰雪蓝调 + 韩文字母 + 笔记本） —— */
+const COVER_KOREAN = svgCover(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" font-family="'PingFang SC','Noto Sans KR',sans-serif">
+  <defs>
+    <linearGradient id="krBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e6f5fd"/><stop offset=".55" stop-color="#a9d8f7"/><stop offset="1" stop-color="#5fa9dd"/>
+    </linearGradient>
+    <linearGradient id="krBook" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eaf4fb"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#krBg)"/>
+  <circle cx="690" cy="80" r="120" fill="#ffffff" opacity=".16"/>
+  <circle cx="120" cy="430" r="90" fill="#ffffff" opacity=".12"/>
+  <g fill="#ffffff" opacity=".55">
+    <circle cx="96" cy="92" r="5"/><circle cx="180" cy="60" r="3.5"/><circle cx="640" cy="200" r="4"/>
+    <circle cx="720" cy="330" r="3.5"/><circle cx="560" cy="90" r="3"/><circle cx="80" cy="260" r="3.5"/>
+  </g>
+  <text x="70" y="96" font-size="26" letter-spacing="6" fill="#1f6f9e" font-weight="600">KOREAN LEARNING</text>
+  <text x="470" y="300" font-size="200" font-weight="700" fill="#ffffff" opacity=".28">한글</text>
+  <g>
+    <rect x="96" y="140" width="350" height="250" rx="20" fill="url(#krBook)"/>
+    <rect x="96" y="140" width="350" height="46" rx="20" fill="#1f87b8"/>
+    <rect x="96" y="166" width="350" height="20" fill="#1f87b8"/>
+    <text x="126" y="172" font-size="24" fill="#eaf6ff" font-weight="600">한국어 노트</text>
+    <text x="126" y="248" font-size="40" fill="#10324d" font-weight="700">안녕하세요</text>
+    <rect x="126" y="276" width="240" height="10" rx="5" fill="#bfe0f2"/>
+    <rect x="126" y="302" width="190" height="10" rx="5" fill="#d6ecf8"/>
+    <rect x="126" y="328" width="220" height="10" rx="5" fill="#d6ecf8"/>
+    <rect x="126" y="354" width="150" height="10" rx="5" fill="#e4f2fa"/>
+  </g>
+  <g transform="rotate(35 560 360)">
+    <rect x="548" y="250" width="14" height="150" rx="7" fill="#f2c14e"/>
+    <polygon points="548,250 562,250 555,214" fill="#e8963f"/>
+    <rect x="548" y="392" width="14" height="16" rx="4" fill="#d97b2e"/>
+  </g>
+</svg>`);
+
+/* —— 封面 2：番茄钟（暖红奶油调 + 番茄计时钟） —— */
+const COVER_POMODORO = svgCover(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" font-family="'PingFang SC',sans-serif">
+  <defs>
+    <linearGradient id="pmBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff7ee"/><stop offset=".6" stop-color="#ffe4d2"/><stop offset="1" stop-color="#ffcdb6"/>
+    </linearGradient>
+    <radialGradient id="pmTomato" cx=".4" cy=".32" r=".85">
+      <stop offset="0" stop-color="#f47a60"/><stop offset=".6" stop-color="#e3503a"/><stop offset="1" stop-color="#c93a26"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#pmBg)"/>
+  <circle cx="120" cy="90" r="80" fill="#ff8a6b" opacity=".16"/>
+  <circle cx="700" cy="420" r="110" fill="#ff8a6b" opacity=".14"/>
+  <g fill="#e8553f" opacity=".3">
+    <circle cx="96" cy="300" r="6"/><circle cx="170" cy="180" r="4"/><circle cx="660" cy="120" r="5"/><circle cx="720" cy="260" r="4"/>
+  </g>
+  <text x="70" y="96" font-size="26" letter-spacing="6" fill="#c2412d" font-weight="600">POMODORO FOCUS</text>
+  <g>
+    <path d="M400 150 C 372 108 408 96 400 150 C 392 96 436 104 406 150 Z" fill="#4dab60"/>
+    <path d="M402 148 C 432 112 462 128 430 156 Z" fill="#5cbe72"/>
+    <rect x="392" y="138" width="16" height="26" rx="6" fill="#3f9452"/>
+    <circle cx="400" cy="300" r="150" fill="url(#pmTomato)"/>
+    <circle cx="400" cy="300" r="104" fill="#fff8f1"/>
+    <g stroke="#e3503a" stroke-width="5" stroke-linecap="round">
+      <line x1="400" y1="216" x2="400" y2="232"/><line x1="400" y1="368" x2="400" y2="384"/>
+      <line x1="316" y1="300" x2="332" y2="300"/><line x1="468" y1="300" x2="484" y2="300"/>
+    </g>
+    <line x1="400" y1="300" x2="400" y2="248" stroke="#c93a26" stroke-width="8" stroke-linecap="round"/>
+    <line x1="400" y1="300" x2="438" y2="322" stroke="#c93a26" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="400" cy="300" r="10" fill="#c93a26"/>
+    <text x="400" y="356" font-size="44" font-weight="700" fill="#c93a26" text-anchor="middle">25:00</text>
+  </g>
+</svg>`);
+
 const CONFIG = {
   /* —— 基础身份 —— */
   name: 'WYY',                         // 你的昵称
@@ -640,21 +716,14 @@ const CONFIG = {
       tag: '语言学习 · Web',
       desc: '我自己做的韩语学习网页，把单词、语法与日常对话整理成轻便的在线学习工具，打开浏览器就能随时练习。',
       url: 'https://5-anuin.github.io/-app/',
-      cover: t2i('korean language learning website interface, hangul letters, notebook and coffee on cozy desk, soft winter light, elegant flat illustration', 'landscape_16_9')
+      cover: COVER_KOREAN
     },
     {
-      title: '雪国旅拍杂志',
-      tag: '视觉设计',
-      desc: '一次冰岛冬季旅拍的线上杂志设计，栅格排版与沉浸式滚动叙事相结合。',
-      url: 'https://github.com/',
-      cover: t2i('open travel magazine with winter landscape photographs on white marble table, flat lay, soft light', 'landscape_16_9')
-    },
-    {
-      title: '暖冬效率工具',
-      tag: '效率应用',
-      desc: '面向创作者的轻量任务管理 PWA，支持离线使用、数据加密与跨端同步。',
-      url: 'https://github.com/',
-      cover: t2i('minimal elegant desk workspace with laptop, warm lamp light, snow forest outside window, morning', 'landscape_16_9')
+      title: '番茄钟',
+      tag: '效率工具 · Web',
+      desc: '第一个vibe coding作品，做一个适合自己用的番茄钟，打开浏览器就能开始一段高效的专注。',
+      url: 'https://5-anuin.github.io/clock/',
+      cover: COVER_POMODORO
     }
   ],
   allProjectsUrl: 'https://github.com/5-anuin',   // “查看全部作品”跳转地址
@@ -1493,10 +1562,16 @@ hotspotDefs.forEach((def, i) => {
   const core = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), coreMat);
   core.userData.hotspot = def.id;
   const glow = glowSprite(0x9fd8ec, 1.7, 0.7);
-  g.add(ring, core, glow);
+  // 不可见的大命中球：仅用于放大点击判定范围（visible 保持 true 才能被射线拾取，opacity 0 不渲染、不挡视线）
+  const hit = new THREE.Mesh(
+    new THREE.SphereGeometry(1.0, 12, 10),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+  );
+  hit.userData.hotspot = def.id;
+  g.add(ring, core, glow, hit);
   g.position.copy(def.pos);
   scene.add(g);
-  markerMeshes.push(ring, core);
+  markerMeshes.push(ring, core, hit);
 
   const meta = CONFIG.landmarks.find(l => l.id === def.id);
   const label = document.createElement('div');
